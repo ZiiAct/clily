@@ -49,6 +49,11 @@ export function RegisterScreen({ onGoToLogin, onRegisterSuccess }: Props) {
     try {
       await register({ username: username.trim(), email: email.trim(), password });
       onRegisterSuccess();
+    } catch (error) {
+      Alert.alert(
+        'Registrasi gagal',
+        error instanceof Error ? error.message : 'Terjadi kesalahan. Silakan coba lagi.',
+      );
     } finally {
       setLoading(false);
     }
