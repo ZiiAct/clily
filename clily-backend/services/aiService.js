@@ -4,50 +4,77 @@ require('dotenv').config();
 
 const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
 
-// Tahap 1: Gemini AI Scanner dengan Model Alternatif
+// Bisa diganti lewat .env, contoh: GEMINI_MODELS=gemini-3.8-flash,gemini-3.7-flash
+const MODELS = (process.env.GEMINI_MODELS || 'gemini-3.8-flash,gemini-3.7-flash,gemini-3.6-flash')
+    .split(',')
+    .map((m) => m.trim())
+    .filter(Boolean);
+
+const PROMPT = `Identifikasi organisme di gambar ini.
+Jawab HANYA dengan JSON dengan format berikut, tanpa teks lain:
+{
+  "is_organism": boolean,          // false jika gambar tidak berisi hewan/serangga
+  "common_name": string | null,    // nama umum dalam bahasa Inggris
+  "scientific_name": string | null,// nama ilmiah (Genus species) jika yakin, atau genus saja
+  "confidence": number,            // 0 sampai 1
+  "taxonomy": {
+    "kingdom": string | null,
+    "order": string | null,
+    "family": string | null,
+    "genus": string | null,
+    "species": string | null
+  }
+}
+Jika tidak yakin pada suatu tingkat taksonomi, isi null. Jangan menebak.`;
+
+// Ambil JSON dari jawaban model (kadang dibungkus ```json ... ```)
+const parseJson = (text) => {
+    const cleaned = text.replace(/```json|```/g, '').trim();
+    return JSON.parse(cleaned);
+};
+
+// Tahap 1: Identifikasi dengan Gemini, coba model satu per satu
 const scanBugWithGemini = async (imageBuffer, mimeType) => {
     const base64Image = imageBuffer.toString('base64');
-    const modelsToTry = ['gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-1.5-flash'];
+    let lastError;
 
-    for (const modelName of modelsToTry) {
+    for (const modelName of MODELS) {
         try {
             console.log(`🤖 Mencoba identifikasi menggunakan model: ${modelName}...`);
             const response = await ai.models.generateContent({
                 model: modelName,
                 contents: [
-                    {
-                        text: "Identifikasi serangga di gambar ini. Jawab HANYA dengan nama umum (common name) atau genus-nya dalam bahasa Inggris agar bisa dicari di database."
-                    },
-                    {
-                        inlineData: {
-                            mimeType: mimeType,
-                            data: base64Image
-                        }
-                    }
-                ]
+                    { text: PROMPT },
+                    { inlineData: { mimeType, data: base64Image } },
+                ],
+                config: { responseMimeType: 'application/json' },
             });
 
-            const bugName = response.text.trim();
-            console.log(`✅ Berhasil menggunakan model: ${modelName} -> Hasil: ${bugName}`);
-            return bugName;
+            const result = parseJson(response.text);
+            console.log(`✅ ${modelName} -> ${result.common_name} (${result.scientific_name})`);
+            return result;
         } catch (error) {
-            console.warn(`⚠️ Model ${modelName} sibuk/gagal, mencoba alternatif berikutnya...`);
-            continue;
+            lastError = error;
+            console.warn(`⚠️ Model ${modelName} gagal (${error.message}), mencoba berikutnya...`);
         }
     }
 
-    throw new Error("Semua model Gemini sedang sibuk (503).");
+    const error = new Error(`Semua model Gemini gagal dipanggil: ${lastError?.message}`);
+    error.code = 'AI_UNAVAILABLE';
+    throw error;
 };
 
-// Tahap 2: Tarik Taksonomi BugGuide dengan Proteksi Fallback Total
+// Tahap 2 (opsional): Lengkapi dengan data BugGuide.
+// Kalau gagal atau tidak ketemu, kembalikan null. JANGAN mengembalikan data palsu.
 const getTaxonomyFromBugGuide = async (bugName) => {
+    if (!bugName) return null;
     const url = `https://bugs.verfasor.com/api?q=${encodeURIComponent(bugName)}`;
-    
+
     try {
         const response = await axios.get(url, { timeout: 4000 });
         const data = response.data;
 
-        if (data && data.length > 0) {
+        if (Array.isArray(data) && data.length > 0) {
             const bug = data[0];
             return {
                 common_name: bug.CommonName,
@@ -55,26 +82,18 @@ const getTaxonomyFromBugGuide = async (bugName) => {
                 species: bug.Species,
                 family: bug.Family,
                 order: bug.Order,
-                bugguide_url: bug.URL
+                bugguide_url: bug.URL,
             };
         }
-        throw new Error("Data tidak ditemukan di BugGuide");
+        console.warn(`⚠️ '${bugName}' tidak ditemukan di BugGuide.`);
+        return null;
     } catch (error) {
-        console.warn("⚠️ API BugGuide sedang offline/gagal diakses. Menggunakan data cadangan lokal.");
-        
-        // Fallback aman agar controller tetap mengembalikan sukses ke Thunder Client
-        return {
-            common_name: bugName,
-            genus: "Rhinoceros Beetle (Fallback)",
-            species: "Oryctes rhinoceros",
-            family: "Scarabaeidae",
-            order: "Coleoptera",
-            bugguide_url: "https://bugguide.net"
-        };
+        console.warn(`⚠️ API BugGuide gagal diakses (${error.message}).`);
+        return null;
     }
 };
 
 module.exports = {
     scanBugWithGemini,
-    getTaxonomyFromBugGuide
+    getTaxonomyFromBugGuide,
 };
