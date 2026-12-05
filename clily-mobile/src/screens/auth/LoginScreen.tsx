@@ -1,5 +1,5 @@
 import React, { useRef, useState } from 'react';
-import { Pressable, StyleSheet, Text, View, type TextInput } from 'react-native';
+import { Alert, Pressable, StyleSheet, Text, View, type TextInput } from 'react-native';
 
 import UserIcon from '../../assets/icons/user.svg';
 import LockIcon from '../../assets/icons/lock.svg';
@@ -45,6 +45,11 @@ export function LoginScreen({ onGoToRegister, onForgotPassword, onLoginSuccess }
     try {
       await login(username.trim(), password);
       onLoginSuccess();
+    } catch (error) {
+      Alert.alert(
+        'Login gagal',
+        error instanceof Error ? error.message : 'Terjadi kesalahan. Silakan coba lagi.',
+      );
     } finally {
       setLoading(false);
     }

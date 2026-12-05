@@ -8,14 +8,17 @@ require('dotenv').config();
 dns.setDefaultResultOrder('ipv4first');
 
 const { identifyBug } = require('./controllers/identifyController');
+const authRoutes = require('./routes/authRoutes');
 
 const app = express();
 const port = process.env.PORT || 3000;
 
 app.use(cors());
+app.use(express.json());
 
 const upload = multer({ storage: multer.memoryStorage() });
 
+app.use('/api/auth', authRoutes);
 app.post('/api/identify-bug', upload.single('image'), identifyBug);
 
 app.listen(port, () => {
