@@ -10,8 +10,8 @@ const router = express.Router();
 
 router.get('/', async (req, res) => {
   try {
-    const { q, order, iucnStatus } = req.query;
-    const species = await listSpecies({ q, order, iucnStatus });
+    const { q, phylum, className, order, family, genus, iucnStatus } = req.query;
+    const species = await listSpecies({ q, phylum, className, order, family, genus, iucnStatus });
     return res.status(200).json({
       message: 'Berhasil mengambil data spesies',
       count: species.length,

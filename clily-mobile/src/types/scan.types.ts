@@ -1,15 +1,20 @@
 import type { ImageSource } from './content.types';
-import type { ConservationFilter } from './species.types';
+import type { ConservationFilter, SpeciesDetail } from './species.types';
 
 /** PRD ScanResult: what the identification API returns for one photo. */
 export type ScanResult = {
   id: string;
   imageUri: string;
   speciesId: string;
+  commonName: string;
+  englishName: string;
+  scientificName: string;
   /** 0–1 */
   confidence: number;
   createdAt: string;
   location?: string;
+  /** Full AI-generated species profile & distribution so non-encyclopedia organisms render accurately */
+  detail: SpeciesDetail;
 };
 
 export type GalleryKingdom = 'animalia' | 'plantae' | 'fungi';
@@ -33,6 +38,8 @@ export type GalleryItem = {
   /** Links to the encyclopedia when the species is known */
   speciesId?: string;
   confidence?: number;
+  /** Persisted AI detail & distribution for scanned species */
+  scannedDetail?: SpeciesDetail;
 };
 
 export type GalleryFilters = {

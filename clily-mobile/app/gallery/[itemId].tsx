@@ -5,5 +5,12 @@ import { GalleryDetailScreen } from '../../src/screens/scan/GalleryDetailScreen'
 
 export default function GalleryDetailRoute() {
   const { itemId } = useLocalSearchParams<{ itemId: string }>();
-  return <GalleryDetailScreen itemId={itemId} onOpenSpecies={(id) => router.push(`/encyclopedia/species/${id}`)} />;
+  return (
+    <GalleryDetailScreen
+      itemId={itemId}
+      onOpenSpecies={(id) =>
+        router.push({ pathname: '/encyclopedia/species/[speciesId]', params: { speciesId: id, scanId: itemId } })
+      }
+    />
+  );
 }

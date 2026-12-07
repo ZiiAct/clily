@@ -16,6 +16,11 @@ apiClient.interceptors.response.use(
       const serverMessage = error.response.data?.message || 'Terjadi kesalahan pada server.';
       return Promise.reject(new Error(serverMessage));
     }
+    if (error.code === 'ECONNABORTED' || /timeout/i.test(String(error.message || ''))) {
+      return Promise.reject(
+        new Error('Waktu proses server habis (timeout). Layanan AI sedang sibuk, silakan coba lagi.')
+      );
+    }
     if (error.request) {
       return Promise.reject(
         new Error(

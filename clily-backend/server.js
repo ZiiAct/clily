@@ -10,6 +10,7 @@ dns.setDefaultResultOrder('ipv4first');
 const { identifyBug } = require('./controllers/identifyController');
 const authRoutes = require('./routes/authRoutes');
 const speciesRoutes = require('./routes/speciesRoutes');
+const heatmapRoutes = require('./routes/heatmapRoutes');
 
 const app = express();
 const port = process.env.PORT || 3000;
@@ -21,6 +22,7 @@ const upload = multer({ storage: multer.memoryStorage() });
 
 app.use('/api/auth', authRoutes);
 app.use('/api/species', speciesRoutes);
+app.use('/api/heatmap', heatmapRoutes);
 app.post('/api/identify-bug', upload.single('image'), identifyBug);
 
 app.listen(port, () => {

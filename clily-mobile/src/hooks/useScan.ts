@@ -1,6 +1,5 @@
 import { useCallback } from 'react';
 
-import { getSpeciesDetail } from '../api/encyclopediaApi';
 import { identifySpecies } from '../api/scanApi';
 import { useGalleryStore } from '../store/galleryStore';
 import type { GalleryHabitat, GalleryItem, GalleryKingdom } from '../types/scan.types';
@@ -14,8 +13,15 @@ const HABITAT_TO_GALLERY: Record<HabitatFilter, GalleryHabitat> = {
   hutan: 'hutan-kecil',
 };
 
+function resolveGalleryKingdom(taxonomy: [string, string][]): GalleryKingdom {
+  const raw = (taxonomy.find(([label]) => label.toLowerCase() === 'kingdom')?.[1] ?? 'Animalia').toLowerCase();
+  if (raw.includes('plant')) return 'plantae';
+  if (raw.includes('fung')) return 'fungi';
+  return 'animalia';
+}
+
 /**
- * Identify a photo and save it to "Galeri Fotomu".
+ * Identify a photo via backend Gemini AI and persist it to "Galeri Fotomu" (galleryStore).
  * Returns the gallery item id, which is also the scan id used by the result screen.
  */
 export function useScan() {
@@ -24,14 +30,14 @@ export function useScan() {
   return useCallback(
     async (photoUri: string): Promise<string> => {
       const scan = await identifySpecies(photoUri);
-      const species = await getSpeciesDetail(scan.speciesId);
-      const kingdom = (species.taxonomy.find(([label]) => label === 'Kingdom')?.[1] ?? 'Animalia').toLowerCase() as GalleryKingdom;
+      const species = scan.detail;
+      const kingdom = resolveGalleryKingdom(species.taxonomy);
 
       const item: GalleryItem = {
         id: scan.id,
-        title: species.englishName,
-        commonName: species.commonName,
-        scientificName: species.scientificName,
+        title: scan.commonName || scan.englishName || scan.scientificName,
+        commonName: scan.commonName,
+        scientificName: scan.scientificName,
         photo: { uri: scan.imageUri },
         takenAt: scan.createdAt,
         location: scan.location,
@@ -40,6 +46,7 @@ export function useScan() {
         status: species.conservationStatus,
         speciesId: species.id,
         confidence: scan.confidence,
+        scannedDetail: species,
       };
       add(item);
       return item.id;

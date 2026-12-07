@@ -14,10 +14,12 @@ import { MessageDialog } from '../../components/MessageDialog';
 import { ScreenHeader } from '../../components/ScreenHeader';
 import { EditFieldDialog, LanguageDialog, RatingDialog, languageLabel, type LanguageCode } from '../../components/profile/ProfileDialogs';
 import { useAuthStore } from '../../store/authStore';
+import { useGalleryStore } from '../../store/galleryStore';
 import { colors, fonts } from '../../theme/tokens';
 import { validateEmail, validateRequired } from '../../utils/validation';
 
 type Props = {
+  onOpenGallery: () => void;
   onContactSupport: () => void;
   onLoggedOut: () => void;
 };
@@ -27,10 +29,11 @@ type EditTarget = 'name' | 'email' | 'phone' | null;
 const HEADER_OVERLAP = 20; // the hero continues under the header's rounded corners
 
 /** Profil Saya (Figma: PROFILE SETTINGS). */
-export function ProfileScreen({ onContactSupport, onLoggedOut }: Props) {
+export function ProfileScreen({ onOpenGallery, onContactSupport, onLoggedOut }: Props) {
   const user = useAuthStore((s) => s.user);
   const updateProfile = useAuthStore((s) => s.updateProfile);
   const logout = useAuthStore((s) => s.logout);
+  const galleryCount = useGalleryStore((s) => s.items.length);
 
   const [editing, setEditing] = useState<EditTarget>(null);
   const [languageOpen, setLanguageOpen] = useState(false);
@@ -122,6 +125,14 @@ export function ProfileScreen({ onContactSupport, onLoggedOut }: Props) {
         <Text style={styles.section}>Akun Saya</Text>
         <SettingRow label="Alamat Email*" value={user?.email ?? '-'} onPress={() => setEditing('email')} />
         <SettingRow label="Nomor Ponsel" value={user?.phone || '-'} onPress={() => setEditing('phone')} />
+
+        {/* Koleksi Saya */}
+        <Text style={styles.section}>Koleksi Saya</Text>
+        <SettingRow
+          label="Galeri Pribadi"
+          value={`${galleryCount} foto tersimpan`}
+          onPress={onOpenGallery}
+        />
 
         {/* Pengaturan */}
         <Text style={styles.section}>Pengaturan</Text>

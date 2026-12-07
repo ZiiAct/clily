@@ -227,14 +227,20 @@ export function GenusTile({ taxon, size, onPress }: { taxon: Taxon; size: number
       accessibilityLabel={`Genus ${taxon.name}`}
       style={({ pressed }) => [styles.genusTile, { width: size, height: size }, pressed && styles.pressed]}
     >
-      <LinearGradient colors={gradients.familyPanel} style={StyleSheet.absoluteFill} />
-      {taxon.image && <Image source={taxon.image} style={StyleSheet.absoluteFill} resizeMode="cover" />}
+      <LinearGradient colors={gradients.familyPanel} style={styles.fillLayer} />
+      {taxon.image && (
+        <Image
+          source={taxon.image}
+          style={[styles.fillImage, { width: size, height: size }]}
+          resizeMode="cover"
+        />
+      )}
       <LinearGradient
         colors={gradients.photoNavyOverlay}
         locations={[0, 0.43, 0.97]}
         start={{ x: 1, y: 0 }}
         end={{ x: 0, y: 1 }}
-        style={StyleSheet.absoluteFill}
+        style={styles.fillLayer}
       />
       <Text style={styles.genusLabel}>
         Genus{'\n'}
@@ -262,13 +268,13 @@ export function SpeciesCard({ species, tone, onOpen }: SpeciesCardProps) {
       style={({ pressed }) => [styles.speciesCard, tone === 'onLight' ? styles.speciesOnLight : styles.speciesOnDark, pressed && styles.pressed]}
     >
       <View style={styles.speciesClip}>
-        <Image source={species.photo} style={StyleSheet.absoluteFill} resizeMode="cover" />
+        <Image source={species.photo} style={styles.fillImage} resizeMode="cover" />
         <LinearGradient
           colors={gradients.photoNavyOverlay}
           locations={[0, 0.53, 1]}
           start={{ x: 0.85, y: 0 }}
           end={{ x: 0.15, y: 1.15 }}
-          style={StyleSheet.absoluteFill}
+          style={styles.fillLayer}
         />
         <Text style={styles.speciesName} numberOfLines={1}>
           {species.scientificName}
@@ -286,6 +292,20 @@ export function SpeciesCard({ species, tone, onOpen }: SpeciesCardProps) {
 const styles = StyleSheet.create({
   pressed: {
     opacity: 0.85,
+  },
+  fillLayer: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+  },
+  fillImage: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    width: '100%',
+    height: '100%',
   },
   clip: {
     flex: 1,

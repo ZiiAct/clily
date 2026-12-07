@@ -64,14 +64,21 @@ export function CameraScreen({ latestPhoto, onIdentify, onShowResult, onOpenGall
     try {
       let uri: string | undefined;
       if (!useSample) {
-        const photo = await cameraRef.current?.takePictureAsync({ quality: 0.7 }).catch(() => undefined);
+        const photo = await cameraRef.current?.takePictureAsync({ quality: 0.55 });
         uri = photo?.uri;
+        if (!uri) {
+          throw new Error('Gagal mengambil gambar dari kamera. Coba lagi.');
+        }
+      } else {
+        uri = Image.resolveAssetSource(SAMPLE_PHOTO)?.uri;
+        if (!uri) {
+          throw new Error('Foto contoh tidak tersedia.');
+        }
       }
-      // Fall back to the sample photo when the camera can't take a picture.
-      uri ??= Image.resolveAssetSource(SAMPLE_PHOTO).uri;
       setScanId(await onIdentify(uri));
-    } catch {
-      setError('Objek tidak dapat diidentifikasi. Coba lagi.');
+    } catch (err) {
+      const msg = err instanceof Error && err.message ? err.message : 'Objek tidak dapat diidentifikasi. Coba lagi.';
+      setError(msg);
     } finally {
       setIdentifying(false);
     }
@@ -83,7 +90,7 @@ export function CameraScreen({ latestPhoto, onIdentify, onShowResult, onOpenGall
 
       {/* Preview */}
       {useSample ? (
-        <Image source={SAMPLE_PHOTO} style={StyleSheet.absoluteFill} resizeMode="cover" accessibilityLabel="Foto contoh" />
+        <Image source={SAMPLE_PHOTO} style={styles.previewImage} resizeMode="cover" accessibilityLabel="Foto contoh" />
       ) : permission?.granted ? (
         <CameraView
           ref={cameraRef}
@@ -228,6 +235,13 @@ const styles = StyleSheet.create({
   screen: {
     flex: 1,
     backgroundColor: colors.black,
+  },
+  previewImage: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    width: '100%',
+    height: '100%',
   },
   toolbar: {
     position: 'absolute',

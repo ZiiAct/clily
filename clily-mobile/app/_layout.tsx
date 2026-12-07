@@ -24,6 +24,7 @@ import {
 
 import { colors } from '../src/theme/tokens';
 import { ErrorScreen } from '../src/components/ErrorScreen';
+import { useGalleryStore } from '../src/store/galleryStore';
 
 /** expo-router renders this instead of the red error screen when a route throws. */
 export function ErrorBoundary({ error, retry }: { error: Error; retry: () => Promise<void> }) {
@@ -61,6 +62,10 @@ export default function RootLayout() {
   });
 
   const ready = fontsLoaded || fontError;
+
+  useEffect(() => {
+    void useGalleryStore.getState().hydrate();
+  }, []);
 
   useEffect(() => {
     if (ready) SplashScreen.hideAsync();

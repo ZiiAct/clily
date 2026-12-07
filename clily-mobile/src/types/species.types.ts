@@ -55,6 +55,19 @@ export type PopulationTrend = 'Meningkat' | 'Stabil' | 'Menurun';
 /** Sighting area on the distribution map, in map-box pixels (365 × 530 at 1× zoom). */
 export type Hotspot = { x: number; y: number; w: number; h: number };
 
+export type DistributionPoint = { lat: number; lon: number; place: string };
+
+export type SpeciesDistribution = {
+  map: ImageSource;
+  hotspots: Hotspot[];
+  summary?: string;
+  regions?: string[];
+  center?: { lat: number; lon: number } | null;
+  points?: DistributionPoint[];
+  totalObservations?: number;
+  isDynamic?: boolean;
+};
+
 export type CommunityPhoto = { id: string; photo: ImageSource; author: string };
 
 /** Everything the species detail and distribution screens need. */
@@ -68,6 +81,6 @@ export type SpeciesDetail = Species & {
   iucnStatus: IucnStatus;
   populationTrend: PopulationTrend;
   description: string;
-  distribution: { map: ImageSource; hotspots: Hotspot[] };
+  distribution: SpeciesDistribution;
   communityPhotos: CommunityPhoto[];
 };

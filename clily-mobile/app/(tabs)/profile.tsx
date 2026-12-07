@@ -7,6 +7,7 @@ import { ProfileScreen } from '../../src/screens/profile/ProfileScreen';
 export default function ProfileRoute() {
   return (
     <ProfileScreen
+      onOpenGallery={() => router.push('/gallery')}
       // Same destination as Beranda's "Hubungi Admin" until a support channel is defined.
       onContactSupport={() => Linking.openURL('https://www.whatsapp.com')}
       onLoggedOut={() => {

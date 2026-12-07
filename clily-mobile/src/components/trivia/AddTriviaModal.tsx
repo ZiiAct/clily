@@ -1,7 +1,8 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Image,
+  Keyboard,
   KeyboardAvoidingView,
   Modal,
   Platform,
@@ -28,6 +29,8 @@ type Props = {
   onSubmit: (input: TriviaSubmission) => Promise<void>;
 };
 
+type ScrollViewRef = React.ComponentRef<typeof ScrollView>;
+
 const fieldShadow = {
   shadowColor: colors.shadow,
   shadowOffset: { width: 1, height: 1 },
@@ -39,12 +42,29 @@ const fieldShadow = {
 /** "Tambahkan trivia" form (Figma: input trivia). */
 export function AddTriviaModal({ visible, onClose, onSubmit }: Props) {
   const insets = useSafeAreaInsets();
+  const scrollViewRef = useRef<ScrollViewRef>(null);
   const [headline, setHeadline] = useState('');
   const [body, setBody] = useState('');
   const [source, setSource] = useState('');
   const [photoUri, setPhotoUri] = useState<string>();
   const [error, setError] = useState<string>();
   const [sending, setSending] = useState(false);
+  const [keyboardHeight, setKeyboardHeight] = useState(0);
+
+  useEffect(() => {
+    const showEvent = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
+    const hideEvent = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
+    const showSub = Keyboard.addListener(showEvent, (e) => {
+      setKeyboardHeight(e.endCoordinates?.height ?? 0);
+    });
+    const hideSub = Keyboard.addListener(hideEvent, () => {
+      setKeyboardHeight(0);
+    });
+    return () => {
+      showSub.remove();
+      hideSub.remove();
+    };
+  }, []);
 
   const reset = () => {
     setHeadline('');
@@ -52,6 +72,12 @@ export function AddTriviaModal({ visible, onClose, onSubmit }: Props) {
     setSource('');
     setPhotoUri(undefined);
     setError(undefined);
+  };
+
+  const scrollToBottom = () => {
+    setTimeout(() => {
+      scrollViewRef.current?.scrollToEnd({ animated: true });
+    }, 120);
   };
 
   const pickPhoto = async () => {
@@ -76,12 +102,27 @@ export function AddTriviaModal({ visible, onClose, onSubmit }: Props) {
     }
   };
 
+  const extraBottomPadding =
+    Platform.OS === 'android' && keyboardHeight > 0
+      ? Math.max(insets.bottom + 36, 48)
+      : insets.bottom + 24;
+
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose} statusBarTranslucent>
-      <KeyboardAvoidingView style={styles.scrim} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <KeyboardAvoidingView
+        style={styles.scrim}
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        keyboardVerticalOffset={Platform.OS === 'ios' ? 0 : 12}
+      >
         <ScrollView
-          contentContainerStyle={[styles.scrimContent, { paddingTop: insets.top + 24, paddingBottom: insets.bottom + 24 }]}
+          ref={scrollViewRef}
+          contentContainerStyle={[
+            styles.scrimContent,
+            { paddingTop: insets.top + 24, paddingBottom: extraBottomPadding },
+          ]}
           keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+          automaticallyAdjustKeyboardInsets
         >
           <View style={styles.panel}>
             <LinearGradient
@@ -133,9 +174,11 @@ export function AddTriviaModal({ visible, onClose, onSubmit }: Props) {
             <TextInput
               value={source}
               onChangeText={setSource}
+              onFocus={scrollToBottom}
               placeholder="Sumber harus terverifikasi"
               placeholderTextColor={colors.navyMuted}
               accessibilityLabel="Sumber"
+              returnKeyType="done"
               style={[styles.input, styles.box, styles.sourceBox, fieldShadow]}
             />
 
@@ -233,7 +276,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 15,
   },
   bodyBox: {
-    height: 244,
+    height: 220,
     paddingTop: 11,
   },
   sourceBox: {

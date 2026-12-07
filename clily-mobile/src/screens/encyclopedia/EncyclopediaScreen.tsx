@@ -79,7 +79,14 @@ export function EncyclopediaScreen({ taxonId }: Props) {
       </View>
     ) : null;
   } else if (children.length === 0) {
-    body = null;
+    if (rank === 'order' || rank === 'family') background = 'dark';
+    body = species.length ? (
+      <View style={styles.speciesList}>
+        {species.map((s) => (
+          <SpeciesCard key={s.id} species={s} tone={background === 'light' ? 'onLight' : 'onDark'} onOpen={() => openSpecies(s.id)} />
+        ))}
+      </View>
+    ) : null;
   } else if (rank === 'phylum' || rank === 'class') {
     title = rank === 'phylum' ? 'Kelas dan Ordo' : title;
     body = (

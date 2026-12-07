@@ -11,17 +11,23 @@ import { StateMessage, errorMessage } from '../../components/StateMessage';
 import { PhotoCarousel } from '../../components/encyclopedia/PhotoCarousel';
 import { IUCN_COLOR, TREND_COLOR } from '../../components/encyclopedia/statusColors';
 import { useSpeciesDetail } from '../../hooks/useEncyclopediaQueries';
+import { useGalleryStore } from '../../store/galleryStore';
 import { colors, fonts, gradients, shadows } from '../../theme/tokens';
 
 type Props = {
   speciesId: string;
+  scanId?: string;
   onOpenDistribution: () => void;
 };
 
-/** Detail spesies (Figma: DANAUS PLEXIPPUS). */
-export function SpeciesDetailScreen({ speciesId, onOpenDistribution }: Props) {
+/** Detail spesies (Figma: DANAUS PLEXIPPUS) — mendukung data ensiklopedia maupun hasil scan AI dinamis. */
+export function SpeciesDetailScreen({ speciesId, scanId, onOpenDistribution }: Props) {
   const insets = useSafeAreaInsets();
-  const { data: species, isPending, isError, refetch } = useSpeciesDetail(speciesId);
+  const scannedDetail = useGalleryStore((s) =>
+    scanId ? s.items.find((i) => i.id === scanId)?.scannedDetail : undefined,
+  );
+  const { data: fetchedSpecies, isPending, isError, refetch } = useSpeciesDetail(speciesId);
+  const species = scannedDetail ?? fetchedSpecies;
 
   return (
     <View style={styles.screen}>
@@ -63,7 +69,9 @@ export function SpeciesDetailScreen({ speciesId, onOpenDistribution }: Props) {
               <Text style={styles.boxTitle}>Tingkat Taksonomi</Text>
               {species.taxonomy.map(([label, value]) => (
                 <View key={label} style={styles.taxonomyRow} accessible accessibilityLabel={`${label}: ${value}`}>
-                  <Text style={styles.taxonomyLabel}>{label}</Text>
+                  <Text style={styles.taxonomyLabel} numberOfLines={1}>
+                    {label}
+                  </Text>
                   <Text style={styles.taxonomyColon}>:</Text>
                   <Text style={styles.taxonomyValue}>{value}</Text>
                 </View>
@@ -125,23 +133,26 @@ const styles = StyleSheet.create({
   },
   titleBlock: {
     marginTop: 16,
+    paddingHorizontal: 20,
     alignItems: 'center',
   },
   title: {
     color: colors.navy,
     fontFamily: fonts.extraBold,
     fontSize: 24,
+    textAlign: 'center',
   },
   subtitle: {
     color: colors.navy,
     fontFamily: fonts.italic,
-    fontSize: 24,
+    fontSize: 20,
+    textAlign: 'center',
   },
   panel: {
     marginHorizontal: 20,
     paddingTop: 19,
     paddingBottom: 22,
-    paddingHorizontal: 30,
+    paddingHorizontal: 22,
   },
   panelFill: {
     borderRadius: 15,
@@ -149,14 +160,12 @@ const styles = StyleSheet.create({
   taxonomyBox: {
     borderRadius: 15,
     backgroundColor: colors.onDark,
-    paddingTop: 12,
+    paddingTop: 14,
     paddingBottom: 16,
-    paddingLeft: 31,
-    paddingRight: 12,
+    paddingHorizontal: 18,
   },
   boxTitle: {
     marginBottom: 12,
-    marginLeft: -19, // centered on the box, not the indented rows
     textAlign: 'center',
     color: colors.navy,
     fontFamily: fonts.extraBold,
@@ -164,29 +173,31 @@ const styles = StyleSheet.create({
   },
   taxonomyRow: {
     flexDirection: 'row',
+    alignItems: 'flex-start',
+    marginBottom: 4,
   },
   taxonomyLabel: {
-    width: 98,
+    width: 82,
     color: colors.navy,
     fontFamily: fonts.bold,
-    fontSize: 15,
+    fontSize: 14,
   },
   taxonomyColon: {
-    width: 25,
+    width: 14,
     color: colors.navy,
     fontFamily: fonts.regular,
-    fontSize: 15,
+    fontSize: 14,
   },
   taxonomyValue: {
     flex: 1,
+    flexShrink: 1,
     color: colors.navy,
     fontFamily: fonts.regular,
-    fontSize: 15,
+    fontSize: 14,
   },
   statRow: {
     marginTop: 10,
-    marginHorizontal: -2, // two 153px boxes + 10px gap are 4px wider than the taxonomy box
-
+    marginHorizontal: -2,
     flexDirection: 'row',
     gap: 10,
   },

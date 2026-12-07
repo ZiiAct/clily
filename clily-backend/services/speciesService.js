@@ -1,5 +1,6 @@
 const { db } = require('../config/firebase');
 const { searchBugGuideSpecies } = require('./bugGuideService');
+const { searchINaturalistSpecies } = require('./iNaturalistService');
 
 const speciesCollection = db.collection('species');
 
@@ -46,15 +47,36 @@ function extractGenusName(scientificName, explicitGenus) {
   return parts[0] || '';
 }
 
-function buildSearchFields({ scientificName, commonName, orderName, familyName, genusName }) {
+function buildSearchFields({
+  scientificName,
+  commonName,
+  kingdomName,
+  phylumName,
+  className,
+  orderName,
+  familyName,
+  genusName,
+}) {
   const scientificNameLower = scientificName.toLowerCase();
   const commonNameLower = commonName.toLowerCase();
+  const kingdomNameLower = (kingdomName || 'Animalia').toLowerCase();
+  const phylumNameLower = (phylumName || 'Arthropoda').toLowerCase();
+  const classNameLower = (className || 'Insecta').toLowerCase();
   const orderNameLower = orderName.toLowerCase();
   const familyNameLower = familyName.toLowerCase();
   const genusNameLower = (genusName || '').toLowerCase();
 
   const tokens = new Set(
-    [scientificNameLower, commonNameLower, orderNameLower, familyNameLower, genusNameLower]
+    [
+      scientificNameLower,
+      commonNameLower,
+      kingdomNameLower,
+      phylumNameLower,
+      classNameLower,
+      orderNameLower,
+      familyNameLower,
+      genusNameLower,
+    ]
       .join(' ')
       .split(/[^a-z0-9]+/)
       .filter((t) => t.length >= 2)
@@ -63,8 +85,12 @@ function buildSearchFields({ scientificName, commonName, orderName, familyName, 
   return {
     scientificNameLower,
     commonNameLower,
+    kingdomNameLower,
+    phylumNameLower,
+    classNameLower,
     orderNameLower,
     familyNameLower,
+    genusNameLower,
     searchKeywords: Array.from(tokens),
   };
 }
@@ -75,6 +101,9 @@ function serializeSpecies(docId, data) {
     scientificName: data.scientificName || '',
     commonName: data.commonName || '',
     englishName: data.englishName || null,
+    kingdomName: data.kingdomName || 'Animalia',
+    phylumName: data.phylumName || 'Arthropoda',
+    className: data.className || 'Insecta',
     orderName: data.orderName || '',
     familyName: data.familyName || '',
     genusName: data.genusName || extractGenusName(data.scientificName),
@@ -143,6 +172,18 @@ function validateAndBuildSpeciesDoc(payload, existingDoc = null) {
     throw createHttpError('speciesId tidak valid', 400);
   }
 
+  const kingdomName =
+    payload.kingdomName !== undefined
+      ? normalizeText(payload.kingdomName) || 'Animalia'
+      : existingDoc?.kingdomName || 'Animalia';
+  const phylumName =
+    payload.phylumName !== undefined
+      ? normalizeText(payload.phylumName) || 'Arthropoda'
+      : existingDoc?.phylumName || 'Arthropoda';
+  const className =
+    payload.className !== undefined
+      ? normalizeText(payload.className) || 'Insecta'
+      : existingDoc?.className || 'Insecta';
   const genusName = extractGenusName(
     scientificName,
     payload.genusName !== undefined ? payload.genusName : existingDoc?.genusName
@@ -175,6 +216,9 @@ function validateAndBuildSpeciesDoc(payload, existingDoc = null) {
     scientificName,
     commonName,
     englishName,
+    kingdomName,
+    phylumName,
+    className,
     orderName,
     familyName,
     genusName,
@@ -190,6 +234,9 @@ function validateAndBuildSpeciesDoc(payload, existingDoc = null) {
     ...buildSearchFields({
       scientificName,
       commonName,
+      kingdomName,
+      phylumName,
+      className,
       orderName,
       familyName,
       genusName,
@@ -197,10 +244,14 @@ function validateAndBuildSpeciesDoc(payload, existingDoc = null) {
   };
 }
 
-async function listSpecies({ q, order, iucnStatus } = {}) {
+async function listSpecies({ q, phylum, className, order, family, genus, iucnStatus } = {}) {
   let queryRef = speciesCollection;
 
+  const normalizedPhylum = normalizeText(phylum).toLowerCase();
+  const normalizedClass = normalizeText(className).toLowerCase();
   const normalizedOrder = normalizeText(order).toLowerCase();
+  const normalizedFamily = normalizeText(family).toLowerCase();
+  const normalizedGenus = normalizeText(genus).toLowerCase();
   const normalizedIucn = normalizeText(iucnStatus).toUpperCase();
   const normalizedQ = normalizeText(q).toLowerCase();
 
@@ -214,15 +265,49 @@ async function listSpecies({ q, order, iucnStatus } = {}) {
     queryRef = queryRef.where('iucnStatus', '==', normalizedIucn);
   } else if (normalizedOrder) {
     queryRef = queryRef.where('orderNameLower', '==', normalizedOrder);
+  } else if (normalizedFamily) {
+    queryRef = queryRef.where('familyNameLower', '==', normalizedFamily);
   }
 
   const snapshot = await queryRef.get();
   let items = snapshot.docs.map((doc) => ({ id: doc.id, data: doc.data() }));
 
+  if (normalizedPhylum) {
+    items = items.filter(({ data }) => {
+      const phylumLower = (data.phylumNameLower || data.phylumName || 'arthropoda').toLowerCase();
+      return phylumLower === normalizedPhylum;
+    });
+  }
+
+  if (normalizedClass) {
+    items = items.filter(({ data }) => {
+      const classLower = (data.classNameLower || data.className || 'insecta').toLowerCase();
+      return classLower === normalizedClass;
+    });
+  }
+
   if (normalizedOrder) {
     items = items.filter(({ data }) => {
       const orderLower = (data.orderNameLower || data.orderName || '').toLowerCase();
       return orderLower === normalizedOrder;
+    });
+  }
+
+  if (normalizedFamily) {
+    items = items.filter(({ data }) => {
+      const familyLower = (data.familyNameLower || data.familyName || '').toLowerCase();
+      return familyLower === normalizedFamily;
+    });
+  }
+
+  if (normalizedGenus) {
+    items = items.filter(({ data }) => {
+      const genusLower = (
+        data.genusNameLower ||
+        data.genusName ||
+        extractGenusName(data.scientificName)
+      ).toLowerCase();
+      return genusLower === normalizedGenus;
     });
   }
 
@@ -234,14 +319,26 @@ async function listSpecies({ q, order, iucnStatus } = {}) {
     items = items.filter(({ data }) => {
       const common = (data.commonNameLower || data.commonName || '').toLowerCase();
       const scientific = (data.scientificNameLower || data.scientificName || '').toLowerCase();
+      const kingdomVal = (data.kingdomNameLower || data.kingdomName || 'animalia').toLowerCase();
+      const phylumVal = (data.phylumNameLower || data.phylumName || 'arthropoda').toLowerCase();
+      const classVal = (data.classNameLower || data.className || 'insecta').toLowerCase();
       const orderVal = (data.orderNameLower || data.orderName || '').toLowerCase();
       const familyVal = (data.familyNameLower || data.familyName || '').toLowerCase();
+      const genusVal = (
+        data.genusNameLower ||
+        data.genusName ||
+        extractGenusName(data.scientificName)
+      ).toLowerCase();
       const englishVal = (data.englishName || '').toLowerCase();
       return (
         common.includes(normalizedQ) ||
         scientific.includes(normalizedQ) ||
+        kingdomVal.includes(normalizedQ) ||
+        phylumVal.includes(normalizedQ) ||
+        classVal.includes(normalizedQ) ||
         orderVal.includes(normalizedQ) ||
         familyVal.includes(normalizedQ) ||
+        genusVal.includes(normalizedQ) ||
         englishVal.includes(normalizedQ)
       );
     });
@@ -249,16 +346,20 @@ async function listSpecies({ q, order, iucnStatus } = {}) {
 
   if (
     items.length === 0 &&
-    (normalizedQ || normalizedOrder) &&
+    (normalizedQ || normalizedPhylum || normalizedClass || normalizedOrder || normalizedFamily || normalizedGenus) &&
     (!normalizedIucn || normalizedIucn === 'NE')
   ) {
-    const cachedFromBugGuide = await fallbackFetchAndCacheFromBugGuide({
+    const cachedExternal = await fallbackFetchAndCacheExternalSpecies({
       q: normalizeText(q),
+      phylum: normalizeText(phylum),
+      className: normalizeText(className),
       order: normalizeText(order),
+      family: normalizeText(family),
+      genus: normalizeText(genus),
     });
 
-    if (cachedFromBugGuide.length > 0) {
-      return cachedFromBugGuide.sort((a, b) => a.scientificName.localeCompare(b.scientificName));
+    if (cachedExternal.length > 0) {
+      return cachedExternal.sort((a, b) => a.scientificName.localeCompare(b.scientificName));
     }
   }
 
@@ -267,21 +368,41 @@ async function listSpecies({ q, order, iucnStatus } = {}) {
     .sort((a, b) => a.scientificName.localeCompare(b.scientificName));
 }
 
-async function fallbackFetchAndCacheFromBugGuide({ q, order }) {
-  const lookupKey = `${(q || '').toLowerCase()}|${(order || '').toLowerCase()}`;
+async function fallbackFetchAndCacheExternalSpecies({ q, phylum, className, order, family, genus }) {
+  const lookupKey = [q, phylum, className, order, family, genus]
+    .map((v) => (v || '').toLowerCase())
+    .join('|');
   const lastAttempt = recentFallbackLookups.get(lookupKey);
   if (lastAttempt && Date.now() - lastAttempt < FALLBACK_COOLDOWN_MS) {
     return [];
   }
   recentFallbackLookups.set(lookupKey, Date.now());
 
-  const externalRecords = await searchBugGuideSpecies({
+  // Prioritaskan iNaturalist API (cepat, global, foto & taksonomi lengkap semua famili)
+  let externalRecords = await searchINaturalistSpecies({
     q: q || undefined,
+    phylum: phylum || undefined,
+    className: className || undefined,
     order: order || undefined,
+    family: family || undefined,
+    genus: genus || undefined,
     limit: FALLBACK_FETCH_LIMIT,
   });
 
+  // Fallback ke BugGuide API jika iNaturalist tidak mengembalikan hasil
+  if (externalRecords.length === 0 && (q || order || family || genus)) {
+    externalRecords = await searchBugGuideSpecies({
+      q: q || undefined,
+      order: order || undefined,
+      family: family || undefined,
+      genus: genus || undefined,
+      limit: FALLBACK_FETCH_LIMIT,
+    });
+  }
+
   if (externalRecords.length === 0) {
+    // Allow retry sooner if external lookup yielded nothing due to transient error
+    recentFallbackLookups.delete(lookupKey);
     return [];
   }
 

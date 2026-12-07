@@ -8,8 +8,12 @@ export default function ScanResultRoute() {
   return (
     <ScanResultScreen
       scanId={scanId}
-      onOpenDistribution={(id) => router.push(`/encyclopedia/species/${id}/distribution`)}
-      onOpenSpecies={(id) => router.push(`/encyclopedia/species/${id}`)}
+      onOpenDistribution={(id) =>
+        router.push({ pathname: '/encyclopedia/species/[speciesId]/distribution', params: { speciesId: id, scanId } })
+      }
+      onOpenSpecies={(id) =>
+        router.push({ pathname: '/encyclopedia/species/[speciesId]', params: { speciesId: id, scanId } })
+      }
     />
   );
 }

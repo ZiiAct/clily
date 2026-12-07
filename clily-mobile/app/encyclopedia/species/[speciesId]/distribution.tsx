@@ -4,6 +4,6 @@ import { useLocalSearchParams } from 'expo-router';
 import { DistributionScreen } from '../../../../src/screens/encyclopedia/DistributionScreen';
 
 export default function DistributionRoute() {
-  const { speciesId } = useLocalSearchParams<{ speciesId: string }>();
-  return <DistributionScreen speciesId={speciesId} />;
+  const { speciesId, scanId } = useLocalSearchParams<{ speciesId: string; scanId?: string }>();
+  return <DistributionScreen speciesId={speciesId} scanId={scanId} />;
 }
