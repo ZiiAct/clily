@@ -42,7 +42,14 @@ export type SpeciesFilters = {
 export const EMPTY_FILTERS: SpeciesFilters = { habitat: [], diet: [], traits: [], status: [] };
 
 /** IUCN Red List category, shown in English as in Figma ("Vulnerable"). */
-export type IucnStatus = 'Least Concern' | 'Near Threatened' | 'Vulnerable' | 'Endangered' | 'Critically Endangered';
+export type IucnStatus =
+  | 'Least Concern'
+  | 'Near Threatened'
+  | 'Vulnerable'
+  | 'Endangered'
+  | 'Critically Endangered'
+  | 'Data Deficient'
+  | 'Not Evaluated';
 export type PopulationTrend = 'Meningkat' | 'Stabil' | 'Menurun';
 
 /** Sighting area on the distribution map, in map-box pixels (365 × 530 at 1× zoom). */

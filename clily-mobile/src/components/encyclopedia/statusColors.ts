@@ -8,6 +8,8 @@ export const IUCN_COLOR: Record<IucnStatus, string> = {
   Vulnerable: colors.statusWarning,
   Endangered: colors.statusDanger,
   'Critically Endangered': colors.statusDanger,
+  'Data Deficient': colors.navy,
+  'Not Evaluated': colors.navy,
 };
 
 export const TREND_COLOR: Record<PopulationTrend, string> = {
