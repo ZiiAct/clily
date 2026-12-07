@@ -37,6 +37,7 @@ export type BackendSpecies = {
   iucnStatus: BackendIucnCode;
   populationTrend: string | null;
   referenceImageUrl: string | null;
+  bugGuideId?: string | null;
   sourceUrl?: string | null;
   updatedAt: string | null;
 };

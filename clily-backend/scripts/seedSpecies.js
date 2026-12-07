@@ -1,16 +1,18 @@
 const dns = require('dns');
-const axios = require('axios');
 require('dotenv').config();
 
 dns.setDefaultResultOrder('ipv4first');
 
 const { db } = require('../config/firebase');
 const {
+  fetchBugGuideInsects,
+  mapBugGuideRecordToSpeciesPayload,
+} = require('../services/bugGuideService');
+const {
   slugifySpeciesId,
   validateAndBuildSpeciesDoc,
 } = require('../services/speciesService');
 
-const BUGGUIDE_API_BASE = 'https://bugs.verfasor.com/api';
 const TARGET_ORDERS = ['Lepidoptera', 'Hymenoptera'];
 const MAX_TOTAL_SPECIES = 15;
 const MAX_BUGGUIDE_EXTRA_PER_ORDER = 2;
@@ -198,88 +200,38 @@ const CURATED_SPECIES = [
   },
 ];
 
-function buildOrderFallbackConservation(orderName, familyName) {
-  const isLepidoptera = String(orderName).toLowerCase() === 'lepidoptera';
-  if (isLepidoptera) {
-    return {
-      characteristics: `Serangga bersayap sisik dari famili ${familyName || 'Lepidoptera'} yang mengalami metamorfosis sempurna dan aktif mencari nektar.`,
-      habitat: 'Tepi hutan, padang rumput berbunga, semak belukar, dan kebun alami.',
-      ecologicalRole: 'Membantu penyerbukan tumbuhan berbunga serta menjadi indikator keanekaragaman hayati lokal.',
-      iucnStatus: 'NE',
-      populationTrend: null,
-    };
-  }
-
-  return {
-    characteristics: `Serangga bersayap membran dari famili ${familyName || 'Hymenoptera'} dengan struktur tubuh tersegmen dan antena aktif.`,
-    habitat: 'Area vegetasi berbunga, hutan sekunder, kebun, dan lahan pertanian.',
-    ecologicalRole: 'Berperan sebagai penyerbuk alami atau pengendali populasi serangga lain dalam ekosistem.',
-    iucnStatus: 'NE',
-    populationTrend: null,
-  };
-}
-
-function parseBugGuideScientificName(item) {
-  const genus = String(item?.Genus || '').trim();
-  const species = String(item?.Species || '').trim();
-
-  if (!genus || !species) return null;
-  if (/^(sp\.?|spp\.?|unknown|unidentified)$/i.test(species)) return null;
-
-  const fullName = species.toLowerCase().startsWith(genus.toLowerCase())
-    ? species
-    : `${genus} ${species}`;
-
-  if (fullName.split(/\s+/).length < 2) return null;
-  return fullName;
-}
-
-async function fetchBugGuideByOrder(orderName) {
-  const url = `${BUGGUIDE_API_BASE}?Order=${encodeURIComponent(orderName)}`;
-  try {
-    const response = await axios.get(url, { timeout: 6000 });
-    if (!Array.isArray(response.data)) {
-      console.warn(`⚠️ Respons BugGuide untuk Order=${orderName} bukan array.`);
-      return [];
-    }
-    return response.data;
-  } catch (error) {
-    console.warn(`⚠️ Gagal mengambil data BugGuide (Order=${orderName}): ${error.message}`);
-    return [];
-  }
-}
-
 async function collectSeedRecords() {
   const recordsById = new Map();
 
   for (const item of CURATED_SPECIES) {
     const id = slugifySpeciesId(item.scientificName);
-    recordsById.set(id, { ...item, speciesId: id, sourceUrl: null });
+    recordsById.set(id, { ...item, speciesId: id, bugGuideId: null, sourceUrl: null });
   }
 
   let bugGuideEnrichedCount = 0;
   let bugGuideAddedCount = 0;
 
   for (const orderName of TARGET_ORDERS) {
-    const apiItems = await fetchBugGuideByOrder(orderName);
+    const apiItems = await fetchBugGuideInsects({ Order: orderName }, { timeout: 6000 });
     if (apiItems.length === 0) continue;
 
     let addedForOrder = 0;
     for (const raw of apiItems) {
-      const scientificName = parseBugGuideScientificName(raw);
-      if (!scientificName) continue;
+      const mapped = mapBugGuideRecordToSpeciesPayload(raw);
+      if (!mapped) continue;
 
-      const speciesId = slugifySpeciesId(scientificName);
-      if (!speciesId) continue;
-
-      const sourceUrl = raw.URL ? String(raw.URL).trim() : null;
-
-      if (recordsById.has(speciesId)) {
-        const existing = recordsById.get(speciesId);
-        if (!existing.sourceUrl && sourceUrl) {
-          existing.sourceUrl = sourceUrl;
-          bugGuideEnrichedCount += 1;
+      if (recordsById.has(mapped.speciesId)) {
+        const existing = recordsById.get(mapped.speciesId);
+        let enriched = false;
+        if (!existing.sourceUrl && mapped.sourceUrl) {
+          existing.sourceUrl = mapped.sourceUrl;
+          enriched = true;
         }
+        if (!existing.bugGuideId && mapped.bugGuideId) {
+          existing.bugGuideId = mapped.bugGuideId;
+          enriched = true;
+        }
+        if (enriched) bugGuideEnrichedCount += 1;
         continue;
       }
 
@@ -290,24 +242,9 @@ async function collectSeedRecords() {
         continue;
       }
 
-      const familyName = String(raw.Family || '').trim();
-      const commonName = String(raw.CommonName || '').trim();
-      if (!familyName || !commonName) continue;
+      if (!mapped.englishName) continue;
 
-      const fallbackMeta = buildOrderFallbackConservation(orderName, familyName);
-      recordsById.set(speciesId, {
-        speciesId,
-        scientificName,
-        commonName,
-        englishName: commonName,
-        orderName: String(raw.Order || orderName).trim(),
-        familyName,
-        genusName: String(raw.Genus || '').trim(),
-        ...fallbackMeta,
-        referenceImageUrl: null,
-        sourceUrl,
-      });
-
+      recordsById.set(mapped.speciesId, mapped);
       addedForOrder += 1;
       bugGuideAddedCount += 1;
     }

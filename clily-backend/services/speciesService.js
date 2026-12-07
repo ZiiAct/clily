@@ -1,8 +1,12 @@
 const { db } = require('../config/firebase');
+const { searchBugGuideSpecies } = require('./bugGuideService');
 
 const speciesCollection = db.collection('species');
 
 const VALID_IUCN_STATUSES = ['LC', 'NT', 'VU', 'EN', 'CR', 'DD', 'NE'];
+const FALLBACK_COOLDOWN_MS = 5 * 60 * 1000;
+const FALLBACK_FETCH_LIMIT = 8;
+const recentFallbackLookups = new Map();
 
 function createHttpError(message, statusCode) {
   const error = new Error(message);
@@ -80,6 +84,7 @@ function serializeSpecies(docId, data) {
     iucnStatus: data.iucnStatus || 'NE',
     populationTrend: data.populationTrend ?? null,
     referenceImageUrl: data.referenceImageUrl ?? null,
+    bugGuideId: data.bugGuideId ?? null,
     sourceUrl: data.sourceUrl ?? null,
     updatedAt: data.updatedAt || null,
   };
@@ -154,6 +159,10 @@ function validateAndBuildSpeciesDoc(payload, existingDoc = null) {
     payload.referenceImageUrl !== undefined
       ? normalizeText(payload.referenceImageUrl) || null
       : existingDoc?.referenceImageUrl ?? null;
+  const bugGuideId =
+    payload.bugGuideId !== undefined
+      ? normalizeText(payload.bugGuideId) || null
+      : existingDoc?.bugGuideId ?? null;
   const sourceUrl =
     payload.sourceUrl !== undefined
       ? normalizeText(payload.sourceUrl) || null
@@ -175,6 +184,7 @@ function validateAndBuildSpeciesDoc(payload, existingDoc = null) {
     iucnStatus,
     populationTrend,
     referenceImageUrl,
+    bugGuideId,
     sourceUrl,
     updatedAt,
     ...buildSearchFields({
@@ -237,9 +247,60 @@ async function listSpecies({ q, order, iucnStatus } = {}) {
     });
   }
 
+  if (
+    items.length === 0 &&
+    (normalizedQ || normalizedOrder) &&
+    (!normalizedIucn || normalizedIucn === 'NE')
+  ) {
+    const cachedFromBugGuide = await fallbackFetchAndCacheFromBugGuide({
+      q: normalizeText(q),
+      order: normalizeText(order),
+    });
+
+    if (cachedFromBugGuide.length > 0) {
+      return cachedFromBugGuide.sort((a, b) => a.scientificName.localeCompare(b.scientificName));
+    }
+  }
+
   return items
     .map(({ id, data }) => serializeSpecies(id, data))
     .sort((a, b) => a.scientificName.localeCompare(b.scientificName));
+}
+
+async function fallbackFetchAndCacheFromBugGuide({ q, order }) {
+  const lookupKey = `${(q || '').toLowerCase()}|${(order || '').toLowerCase()}`;
+  const lastAttempt = recentFallbackLookups.get(lookupKey);
+  if (lastAttempt && Date.now() - lastAttempt < FALLBACK_COOLDOWN_MS) {
+    return [];
+  }
+  recentFallbackLookups.set(lookupKey, Date.now());
+
+  const externalRecords = await searchBugGuideSpecies({
+    q: q || undefined,
+    order: order || undefined,
+    limit: FALLBACK_FETCH_LIMIT,
+  });
+
+  if (externalRecords.length === 0) {
+    return [];
+  }
+
+  const saved = [];
+  for (const record of externalRecords) {
+    const docData = validateAndBuildSpeciesDoc(record);
+    const docRef = speciesCollection.doc(docData.speciesId);
+    const existing = await docRef.get();
+
+    if (existing.exists) {
+      saved.push(serializeSpecies(existing.id, existing.data()));
+      continue;
+    }
+
+    await docRef.set(docData, { merge: true });
+    saved.push(serializeSpecies(docData.speciesId, docData));
+  }
+
+  return saved;
 }
 
 async function getSpeciesById(speciesId) {
