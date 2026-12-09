@@ -20,11 +20,18 @@ app.use(express.json());
 
 const upload = multer({ storage: multer.memoryStorage() });
 
+app.get('/', (_req, res) => {
+    res.status(200).json({ status: 'ok', service: 'clily-backend' });
+});
+app.get('/health', (_req, res) => {
+    res.status(200).json({ status: 'ok', uptime: process.uptime() });
+});
+
 app.use('/api/auth', authRoutes);
 app.use('/api/species', speciesRoutes);
 app.use('/api/heatmap', heatmapRoutes);
 app.post('/api/identify-bug', upload.single('image'), identifyBug);
 
-app.listen(port, () => {
-    console.log(`🚀 Clily Backend berjalan di http://localhost:${port}`);
+app.listen(port, '0.0.0.0', () => {
+    console.log(`🚀 Clily Backend berjalan di http://0.0.0.0:${port}`);
 });

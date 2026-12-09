@@ -11,4 +11,7 @@ npm-debug.*
 web-build/
 .env
 .env.local
+/android
+/ios
+*.apk
 

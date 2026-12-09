@@ -27,6 +27,6 @@ function resolveDefaultHost(): string {
 
 export const ENV = {
   API_BASE_URL: (process.env.EXPO_PUBLIC_API_URL || '').trim() || resolveDefaultHost(),
-  API_TIMEOUT_MS: 30000, // 30 detik karena proses scan AI Gemini + BugGuide membutuhkan waktu
+  API_TIMEOUT_MS: 60000, // 60 detik (aman untuk AI scan & cold-start server cloud)
   WINDY_MAP_API_KEY: (process.env.EXPO_PUBLIC_WINDY_MAP_API_KEY || '').trim() || null,
 };
